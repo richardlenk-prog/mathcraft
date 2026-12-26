@@ -159,10 +159,11 @@ def before_1_21_2(p):
     (p.path / J / "client/GuardRenderState.java").unlink()
     (p.path / J / "client/GuardRenderer.java").write_text(OLD_RENDERER, encoding="utf-8")
     p.everywhere(r"import net\.minecraft\.world\.entity\.EntitySpawnReason;\n", "")
-    p.everywhere(r"\.create\(level, EntitySpawnReason\.MOB_SUMMONED\)", ".create(level)")
+    p.everywhere(r"\.create\(level, EntitySpawnReason\.\w+\)", ".create(level)")
     p.sub(J + "entity/ModEntities.java", ".build(key));", ".build(name));")
     f = J + "entity/GuardEntity.java"
     p.sub(f, "(target, level) -> isArcher()", "target -> isArcher()")
+    p.sub(f, "(target, level) -> isEnemy(", "target -> isEnemy(")
     p.sub(f, r"Projectile\.spawnProjectileUsingShoot\(arrow, serverLevel, new ItemStack\(Items\.ARROW\),\n"
              r"\s*dx, dy \+ flat \* 0\.12, dz, 1\.8f, 3\.0f\);",
           "arrow.shoot(dx, dy + flat * 0.12, dz, 1.8f, 3.0f);\n                serverLevel.addFreshEntity(arrow);",

@@ -113,11 +113,12 @@ public final class VillageService {
         }
         if (cfg.villageGuards && time % 1200 == 600) {
             for (VillageRegistry.Village v : registry.all()) {
-                if (v.wallDone && playerNear(players, v)) {
+                if (v.wallDone && playerNear(players, v) && !WarService.atWar(v.id)) {
                     Guards.ensure(level, v);
                 }
             }
         }
+        WarService.tick(level, players, time, registry.all(), cfg, rng);
         if (dirty && time % 200 == 0) {
             save();
         }
@@ -342,6 +343,11 @@ public final class VillageService {
         return startWall(level, v, radius, true)
                 ? "Die Stadtmauer wird gebaut (Radius " + radius + ")."
                 : "Das Gebiet um die Mauer ist noch nicht ganz geladen. Bleib in der Mitte des Dorfes stehen und warte kurz.";
+    }
+
+    /** Beginnt sofort einen Krieg gegen dieses Dorf (für den Befehl). */
+    public static String warNow(ServerLevel level, VillageRegistry.Village v, MathcraftConfig cfg) {
+        return WarService.startNow(level, v, registry.all(), cfg.warDistance);
     }
 
     /** Rechnet sofort einen weiteren Tag Wachstum (für den Befehl). */

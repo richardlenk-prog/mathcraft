@@ -8,16 +8,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
- * Plant ein Haus auf einem Bauplatz. Der Platz muss geladen, flach (höchstens 2 Blöcke Höhenunterschied),
- * trocken und natürlich sein: Wasser, Ackerland, Wege, Bäume und fremde Bauten lehnt der Bauplatz ab.
+ * Plant ein Haus auf einem Bauplatz. Der Platz muss geladen, flach (höchstens 3 Blöcke Höhenunterschied),
+ * trocken und natürlich sein: Wasser, Ackerland, Wege, fremde Bauten lehnt der Bauplatz ab; Bäume werden ganz gefällt.
  */
 final class HouseBuilder {
     private HouseBuilder() {
@@ -50,13 +51,13 @@ final class HouseBuilder {
                 if (!level.hasChunkAt(new BlockPos(x, 64, z))) {
                     return Optional.empty();
                 }
-                int h = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                int h = Terrain.dryGround(level, x, z);
+                if (h == Integer.MIN_VALUE) {
+                    return Optional.empty();
+                }
                 height[i][j] = h;
                 BlockState ground = level.getBlockState(new BlockPos(x, h - 1, z));
                 boolean inFootprint = Math.abs(i - hx) <= fx && Math.abs(j - hz) <= fz;
-                if (!ground.getFluidState().isEmpty()) {
-                    return Optional.empty();
-                }
                 if (inFootprint) {
                     if (!isNatural(ground)) {
                         return Optional.empty();
@@ -66,19 +67,26 @@ final class HouseBuilder {
             }
         }
         int[] sorted = footprint.stream().mapToInt(Integer::intValue).sorted().toArray();
-        if (sorted[sorted.length - 1] - sorted[0] > 2) {
+        if (sorted[sorted.length - 1] - sorted[0] > 3) {
             return Optional.empty();
         }
         int g = sorted[sorted.length / 2];
         for (int i = 0; i < width; i++) {
             for (int j = 0; j < depth; j++) {
-                if (height[i][j] > g + 2) {
+                if (height[i][j] > g + 3) {
                     return Optional.empty();
                 }
             }
         }
 
+        Set<BlockPos> felled = new HashSet<>();
+        if (!Terrain.fell(level, cx - hx, cz - hz, cx + hx, cz + hz, g, g + HouseBlueprint.TOP, felled)) {
+            return Optional.empty();
+        }
         List<BuildQueue.Placement> out = new ArrayList<>();
+        for (BlockPos log : felled) {
+            out.add(new BuildQueue.Placement(log, palette.air()));
+        }
         // 1. Raum freiräumen: alles im Bereich von der Bodenhöhe bis zum Dachfirst
         for (int i = 0; i < width; i++) {
             for (int j = 0; j < depth; j++) {

@@ -49,6 +49,11 @@ public final class MathcraftConfig {
     public boolean traderBetterOffers = true;
     public boolean hamletsEnabled = true;
     public double hamletChance = 0.6;
+    public boolean ruinsEnabled = true;
+    public double ruinChance = 0.5;
+    public boolean wardensEnabled = true;
+    public boolean warsEnabled = true;
+    public int warDistance = 320;
 
     public static MathcraftConfig load(Path file) {
         MathcraftConfig c = new MathcraftConfig();
@@ -96,6 +101,11 @@ public final class MathcraftConfig {
         c.traderBetterOffers = bool(p, "trader_better_offers", c.traderBetterOffers);
         c.hamletsEnabled = bool(p, "hamlets_enabled", c.hamletsEnabled);
         c.hamletChance = clamp(dbl(p, "hamlet_chance", c.hamletChance), 0.0, 1.0);
+        c.ruinsEnabled = bool(p, "ruins_enabled", c.ruinsEnabled);
+        c.ruinChance = clamp(dbl(p, "ruin_chance", c.ruinChance), 0.0, 1.0);
+        c.wardensEnabled = bool(p, "wardens_enabled", c.wardensEnabled);
+        c.warsEnabled = bool(p, "wars_enabled", c.warsEnabled);
+        c.warDistance = clamp(integer(p, "war_distance", c.warDistance), 100, 1000);
         save(file, c);
         return c;
     }
@@ -183,6 +193,18 @@ public final class MathcraftConfig {
                 "hamlets_enabled=" + c.hamletsEnabled,
                 "# Anteil der Regionen (192 x 192 Blöcke), die einen Weiler bekommen, wenn sich ein Platz findet (0 bis 1)",
                 "hamlet_chance=" + c.hamletChance,
+                "",
+                "# Ruinen in der Wildnis: zerstörte Türme, Festungen und Burgen mit Schätzen und Zombies",
+                "ruins_enabled=" + c.ruinsEnabled,
+                "# Anteil der Regionen (416 x 416 Blöcke), die eine Ruine bekommen (0 bis 1)",
+                "ruin_chance=" + c.ruinChance,
+                "# Ob im Verlies großer Burgen ein Warden erscheint (sehr gefährlich)",
+                "wardens_enabled=" + c.wardensEnabled,
+                "",
+                "# Krieg zwischen Städten mit Mauer, die nah beieinander liegen (nur Wächter kämpfen)",
+                "wars_enabled=" + c.warsEnabled,
+                "# So weit dürfen die Städte höchstens auseinander liegen (Blöcke)",
+                "war_distance=" + c.warDistance,
                 "");
         try {
             Files.createDirectories(file.getParent());

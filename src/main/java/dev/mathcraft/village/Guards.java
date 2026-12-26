@@ -36,10 +36,12 @@ final class Guards {
         int reach = v.wallRadius + 8;
         AABB area = new AABB(v.x - reach, v.y - 48, v.z - reach, v.x + reach, v.y + 48, v.z + reach);
         int villagers = level.getEntitiesOfClass(Villager.class, area).size();
-        List<GuardEntity> guards = level.getEntitiesOfClass(GuardEntity.class, area);
+        List<GuardEntity> guards = level.getEntitiesOfClass(GuardEntity.class, area).stream()
+                .filter(g -> g.raidTarget() == 0).toList();
         // Auch schon vorhandene Wächter tragen die Kleidung ihres Dorfes.
         for (GuardEntity g : guards) {
             g.setStyle(v.style);
+            g.setFaction(v.id);
         }
         int pairs = VillageGrowth.pairsWanted(villagers);
         int r = v.wallRadius;
@@ -102,6 +104,7 @@ final class Guards {
             guard.setPos(x + 0.5, y, z + 0.5);
         }
         guard.setStyle(v.style);
+        guard.setFaction(v.id);
         guard.equip();
         guard.setCustomName(Component.literal(name));
         guard.setPersistenceRequired();

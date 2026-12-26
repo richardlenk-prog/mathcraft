@@ -157,13 +157,15 @@ public final class HamletService {
         List<BlockPos> pens = new ArrayList<>();
         List<HamletPlan.Part> done = new ArrayList<>();
         int fields = 0;
-        for (HamletPlan.Part part : HamletPlan.parts(seed)) {
+        for (HamletPlan.Part planned : HamletPlan.parts(seed)) {
+            // Passt der vorgesehene Platz nicht, wird in der Nähe weitergesucht.
+            HamletPlan.Part part = fit(level, cx, cz, planned, done);
+            if (part == null) {
+                continue;
+            }
             int x = cx + part.dx();
             int z = cz + part.dz();
             int g = flatGround(level, x, z, part.reach());
-            if (g == Integer.MIN_VALUE) {
-                continue;
-            }
             if (part.kind() == HamletPlan.Kind.HOUSE) {
                 // Arbeitsblock 0 ist der Komposter: Die Bewohner werden Bauern.
                 Optional<List<BuildQueue.Placement>> house = HouseBuilder.plan(level, x, z, part.facing(), 0, palette);
@@ -202,6 +204,34 @@ public final class HamletService {
         return true;
     }
 
+    private static final int[][] SHIFTS = {{0, 0}, {5, 0}, {-5, 0}, {0, 5}, {0, -5}, {8, 8}, {-8, 8}, {8, -8},
+            {-8, -8}, {12, 0}, {-12, 0}, {0, 12}, {0, -12}};
+
+    /** Der Teil an seinem Platz oder leicht verschoben, ohne andere Teile zu schneiden; sonst {@code null}. */
+    private static HamletPlan.Part fit(ServerLevel level, int cx, int cz, HamletPlan.Part part,
+                                       List<HamletPlan.Part> done) {
+        for (int[] shift : SHIFTS) {
+            HamletPlan.Part moved = new HamletPlan.Part(part.kind(), part.dx() + shift[0], part.dz() + shift[1],
+                    part.facing());
+            int[] r = moved.reach();
+            boolean overlaps = false;
+            for (HamletPlan.Part other : done) {
+                int[] o = other.reach();
+                overlaps |= Math.abs(moved.dx() - other.dx()) <= r[0] + o[0]
+                        && Math.abs(moved.dz() - other.dz()) <= r[1] + o[1];
+            }
+            if (overlaps || flatGround(level, cx + moved.dx(), cz + moved.dz(), r) == Integer.MIN_VALUE) {
+                continue;
+            }
+            if (moved.kind() == HamletPlan.Kind.HOUSE && HouseBuilder.plan(level, cx + moved.dx(), cz + moved.dz(),
+                    moved.facing(), 0, new Palette(0)).isEmpty()) {
+                continue;
+            }
+            return moved;
+        }
+        return null;
+    }
+
     /** Die Bodenhöhe, wenn der ganze Platz eben, trocken und unberührt ist, sonst {@code Integer.MIN_VALUE}. */
     private static int flatGround(ServerLevel level, int cx, int cz, int[] reach) {
         List<Integer> heights = new ArrayList<>();
@@ -210,16 +240,15 @@ public final class HamletService {
                 if (!level.hasChunkAt(new BlockPos(x, 64, z))) {
                     return Integer.MIN_VALUE;
                 }
-                int h = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                BlockState ground = level.getBlockState(new BlockPos(x, h - 1, z));
-                if (!ground.getFluidState().isEmpty() || !HouseBuilder.isNatural(ground)) {
+                int h = Terrain.dryGround(level, x, z);
+                if (h == Integer.MIN_VALUE || !HouseBuilder.isNatural(level.getBlockState(new BlockPos(x, h - 1, z)))) {
                     return Integer.MIN_VALUE;
                 }
                 heights.add(h);
             }
         }
         heights.sort(null);
-        if (heights.get(heights.size() - 1) - heights.get(0) > 2) {
+        if (heights.get(heights.size() - 1) - heights.get(0) > 3) {
             return Integer.MIN_VALUE;
         }
         return heights.get(heights.size() / 2);
@@ -229,6 +258,11 @@ public final class HamletService {
                                                        long seed, Palette palette) {
         List<BuildQueue.Placement> out = new ArrayList<>();
         int[] reach = part.reach();
+        Set<BlockPos> felled = new HashSet<>();
+        Terrain.fell(level, cx - reach[0], cz - reach[1], cx + reach[0], cz + reach[1], g, g + 6, felled);
+        for (BlockPos log : felled) {
+            out.add(new BuildQueue.Placement(log, palette.air()));
+        }
         List<HamletPlan.Cell> cells = HamletPlan.cells(part, seed);
         Set<String> fences = new HashSet<>();
         for (HamletPlan.Cell c : cells) {
@@ -238,15 +272,15 @@ public final class HamletService {
         }
         for (int x = -reach[0]; x <= reach[0]; x++) {
             for (int z = -reach[1]; z <= reach[1]; z++) {
-                for (int y = 0; y <= 4; y++) {
+                for (int y = 0; y <= 5; y++) {
                     BlockPos pos = new BlockPos(cx + x, g + y, cz + z);
                     if (!level.getBlockState(pos).isAir()) {
                         out.add(new BuildQueue.Placement(pos, palette.air()));
                     }
                 }
                 // Senken darunter auffüllen
-                int h = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx + x, cz + z);
-                for (int y = h; y < g; y++) {
+                int h = Terrain.dryGround(level, cx + x, cz + z);
+                for (int y = h; h != Integer.MIN_VALUE && y < g; y++) {
                     out.add(new BuildQueue.Placement(new BlockPos(cx + x, y, cz + z), palette.foundationFill()));
                 }
             }

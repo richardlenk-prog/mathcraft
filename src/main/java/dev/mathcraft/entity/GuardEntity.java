@@ -1,6 +1,7 @@
 package dev.mathcraft.entity;
 
 import dev.mathcraft.model.VillageRegistry;
+import dev.mathcraft.village.WarService;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -54,6 +55,10 @@ public class GuardEntity extends PathfinderMob {
     private int homeX;
     private int homeY;
     private int homeZ;
+    /** Nummer der eigenen Stadt (0 = unbekannt). */
+    private int faction;
+    /** Nummer der angegriffenen Stadt, 0 = kein Angreifer. */
+    private int raidTarget;
 
     public GuardEntity(EntityType<? extends GuardEntity> type, Level level) {
         super(type, level);
@@ -65,6 +70,31 @@ public class GuardEntity extends PathfinderMob {
                 .add(Attributes.MOVEMENT_SPEED, speed)
                 .add(Attributes.ATTACK_DAMAGE, damage)
                 .add(Attributes.FOLLOW_RANGE, 24.0);
+    }
+
+    public int faction() {
+        return faction;
+    }
+
+    public void setFaction(int villageId) {
+        faction = villageId;
+    }
+
+    public int raidTarget() {
+        return raidTarget;
+    }
+
+    public void joinRaid(int home, int target) {
+        faction = home;
+        raidTarget = target;
+    }
+
+    /** Feinde sind nur Angreifer und die Wächter genau der Stadt, die sie angreifen. */
+    private boolean isEnemy(GuardEntity other) {
+        if (raidTarget != 0) {
+            return other.raidTarget == 0 && other.faction == raidTarget;
+        }
+        return other.raidTarget != 0 && other.raidTarget == faction;
     }
 
     private boolean isArcher() {
@@ -87,12 +117,14 @@ public class GuardEntity extends PathfinderMob {
         // Nahkämpfer lassen Creeper in Ruhe, damit diese nicht an Häusern und Mauer explodieren.
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Monster.class, 10, true, false,
                 (target, level) -> isArcher() || !(target instanceof Creeper)));
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, GuardEntity.class, 10, false, false,
+                (target, level) -> isEnemy((GuardEntity) target)));
     }
 
     /** Wächter greifen nie einander oder Dorfbewohner an, auch nicht nach einem verirrten Pfeil. */
     @Override
     public void setTarget(LivingEntity target) {
-        if (target instanceof GuardEntity || target instanceof Villager) {
+        if (target instanceof Villager || target instanceof GuardEntity guard && !isEnemy(guard)) {
             return;
         }
         super.setTarget(target);
@@ -192,6 +224,10 @@ public class GuardEntity extends PathfinderMob {
         super.tick();
         if (!level().isClientSide() && tickCount % 20 == 1) {
             equip();
+            // Ist der Krieg vorbei, ziehen die Angreifer ab.
+            if (raidTarget != 0 && !WarService.isActive(faction, raidTarget)) {
+                discard();
+            }
         }
     }
 
@@ -212,6 +248,8 @@ public class GuardEntity extends PathfinderMob {
         output.putInt("home_x", homeX);
         output.putInt("home_y", homeY);
         output.putInt("home_z", homeZ);
+        output.putInt("faction", faction);
+        output.putInt("raid_target", raidTarget);
     }
 
     @Override
@@ -226,6 +264,8 @@ public class GuardEntity extends PathfinderMob {
         homeX = input.getInt("home_x").orElse(0);
         homeY = input.getInt("home_y").orElse(0);
         homeZ = input.getInt("home_z").orElse(0);
+        faction = input.getInt("faction").orElse(0);
+        raidTarget = input.getInt("raid_target").orElse(0);
     }
 
     /**

@@ -12,7 +12,10 @@ import dev.mathcraft.model.Precipitation;
 import dev.mathcraft.model.Season;
 import dev.mathcraft.model.VillageRegistry;
 import dev.mathcraft.model.Wind;
+import dev.mathcraft.model.RuinPlan;
 import dev.mathcraft.village.HamletService;
+import dev.mathcraft.village.RuinService;
+import dev.mathcraft.village.WarService;
 import dev.mathcraft.village.VillageService;
 import dev.mathcraft.world.ClimateBlocks;
 import dev.mathcraft.world.ClimateService;
@@ -70,6 +73,16 @@ public final class MathcraftCommand {
                         .then(Commands.literal("fast").executes(ctx -> climateFast(ctx.getSource()))))
                 .then(Commands.literal("hamlet").executes(ctx -> hamlet(ctx.getSource()))
                         .then(Commands.literal("build").executes(ctx -> hamletBuild(ctx.getSource()))))
+                .then(Commands.literal("ruin").executes(ctx -> ruin(ctx.getSource()))
+                        .then(Commands.literal("tower").executes(ctx -> ruinBuild(ctx.getSource(), RuinPlan.Kind.TOWER)))
+                        .then(Commands.literal("fort").executes(ctx -> ruinBuild(ctx.getSource(), RuinPlan.Kind.FORT)))
+                        .then(Commands.literal("castle").executes(ctx -> ruinBuild(ctx.getSource(), RuinPlan.Kind.CASTLE))))
+                .then(Commands.literal("war").executes(ctx -> village(ctx.getSource(), Action.WAR))
+                        .then(Commands.literal("start").executes(ctx -> village(ctx.getSource(), Action.WAR)))
+                        .then(Commands.literal("stop").executes(ctx -> {
+                            say(ctx.getSource(), WarService.stop());
+                            return 1;
+                        })))
                 .then(Commands.literal("village").executes(ctx -> village(ctx.getSource(), Action.INFO))
                         .then(Commands.literal("grow").executes(ctx -> village(ctx.getSource(), Action.GROW)))
                         .then(Commands.literal("day").executes(ctx -> village(ctx.getSource(), Action.DAY)))
@@ -83,6 +96,7 @@ public final class MathcraftCommand {
     private static int help(CommandSourceStack src) {
         say(src, "Mathcraft: /mathcraft season | wind | climate | climate fast | village");
         say(src, "Dörfer: /mathcraft village grow | day | wall, Weiler: /mathcraft hamlet | hamlet build");
+        say(src, "Ruinen: /mathcraft ruin | ruin tower|fort|castle, Krieg: /mathcraft war start|stop");
         say(src, "Katastrophen: /mathcraft quake light|strong|huge | avalanche | wave | fire | meteor");
         return 1;
     }
@@ -239,7 +253,7 @@ public final class MathcraftCommand {
         return 1;
     }
 
-    private enum Action { INFO, GROW, DAY, WALL }
+    private enum Action { INFO, GROW, DAY, WALL, WAR }
 
     private static int village(CommandSourceStack src, Action action) {
         if (!Mathcraft.config.villagesEnabled) {
@@ -267,6 +281,7 @@ public final class MathcraftCommand {
             }
             case GROW -> say(src, VillageService.growNow(level, v));
             case WALL -> say(src, VillageService.wallNow(level, v));
+            case WAR -> say(src, VillageService.warNow(level, v, Mathcraft.config));
             case DAY -> say(src, VillageService.dayNow(level, v,
                     Season.at(level.getGameTime(), Mathcraft.config.seasonDays).season(), Mathcraft.config, RNG));
         }
@@ -284,6 +299,20 @@ public final class MathcraftCommand {
             return 0;
         }
         say(src, HamletService.buildHere(level, BlockPos.containing(src.getPosition())));
+        return 1;
+    }
+
+    private static int ruin(CommandSourceStack src) {
+        say(src, RuinService.describe(BlockPos.containing(src.getPosition())));
+        return 1;
+    }
+
+    private static int ruinBuild(CommandSourceStack src, RuinPlan.Kind kind) {
+        ServerLevel level = disasterLevel(src);
+        if (level == null) {
+            return 0;
+        }
+        say(src, RuinService.buildHere(level, BlockPos.containing(src.getPosition()), kind));
         return 1;
     }
 

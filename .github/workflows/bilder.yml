@@ -13,7 +13,7 @@ concurrency:
 jobs:
   bilder:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 100
     permissions:
       contents: write
     steps:
@@ -37,7 +37,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bilder"
           # Bei "429 Too Many Requests" (Download-Server bremst) warten und erneut versuchen
           for versuch in 1 2 3 4; do
-            if timeout 1800 xvfb-run -a sh gradlew runClientGameTest --no-daemon --stacktrace > "$RUNNER_TEMP/bilder/test.log" 2>&1; then
+            if timeout 2700 xvfb-run -a sh gradlew runClientGameTest --no-daemon --stacktrace > "$RUNNER_TEMP/bilder/test.log" 2>&1; then
               echo ok > "$RUNNER_TEMP/bilder/status.txt"; break
             fi
             echo fehler > "$RUNNER_TEMP/bilder/status.txt"

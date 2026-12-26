@@ -8,6 +8,8 @@ import dev.mathcraft.model.DuneModel;
 import dev.mathcraft.model.Season;
 import dev.mathcraft.model.Wind;
 import dev.mathcraft.village.HamletService;
+import dev.mathcraft.village.RuinService;
+import dev.mathcraft.village.WarService;
 import dev.mathcraft.village.TraderBoost;
 import dev.mathcraft.village.VillageService;
 import dev.mathcraft.world.ClimateService;
@@ -52,9 +54,11 @@ public class Mathcraft implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(Mathcraft::onServerTick);
         ServerLifecycleEvents.SERVER_STARTED.register(VillageService::load);
         ServerLifecycleEvents.SERVER_STARTED.register(HamletService::load);
+        ServerLifecycleEvents.SERVER_STARTED.register(RuinService::load);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             VillageService.save();
             HamletService.save();
+            RuinService.save();
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             lastSeason = null;
@@ -62,6 +66,8 @@ public class Mathcraft implements ModInitializer {
             ClimateService.reset();
             VillageService.reset();
             HamletService.reset();
+            RuinService.reset();
+            WarService.reset();
         });
         TraderBoost.register();
 
@@ -113,6 +119,7 @@ public class Mathcraft implements ModInitializer {
 
         // Immer aufrufen: Ein per Befehl gestarteter Weiler wird auch gebaut, wenn keine von selbst entstehen sollen.
         HamletService.tick(level, players, time, config);
+        RuinService.tick(level, players, time, config);
 
         Disasters.tick(level, players, time, config, pos, w, RNG);
     }

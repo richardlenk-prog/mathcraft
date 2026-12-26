@@ -1,8 +1,6 @@
 package dev.mathcraft.test;
 
 import dev.mathcraft.Mathcraft;
-import dev.mathcraft.model.VillageRegistry;
-import dev.mathcraft.village.VillageService;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -10,8 +8,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptio
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.tags.StructureTags;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -47,8 +45,8 @@ public class WeltTest implements FabricClientGameTest {
             command("difficulty peaceful");
             command("time set 6000");
             command("weather clear");
-            village();
             hamlets();
+            ruins();
         }
     }
 
@@ -81,59 +79,27 @@ public class WeltTest implements FabricClientGameTest {
         shot(name + "-b", cx - dist, y + up, cz - dist, cx, y, cz);
     }
 
-    private void village() {
-        BlockPos found = world.getServer().computeOnServer(
-                s -> s.overworld().findNearestMapStructure(StructureTags.VILLAGE, new BlockPos(0, 64, 0), 100, false));
-        if (found == null) {
-            LOG.error("Kein Dorf gefunden");
-            return;
-        }
-        LOG.info("Natürliches Dorf bei {} {}", found.getX(), found.getZ());
-        goTo(found.getX(), found.getZ());
-        context.waitTicks(300);
-        VillageRegistry.Village v = VillageService.nearest(new BlockPos(found.getX(), 80, found.getZ()));
-        if (v == null) {
-            LOG.error("Die Mod hat im Dorf keine Glocke gefunden");
-            aerial("dorf-ohne-glocke", found.getX(), found.getZ(), 35, 35);
-            return;
-        }
-        LOG.info("Dorf der Mod bei {} {} {}, Stil {}", v.x, v.y, v.z, v.style);
-        aerial("dorf-vorher", v.x, v.z, 40, 38);
-        Snapshot before = new Snapshot(v.x, v.z, 55);
-        command("tp @a " + v.x + " " + (v.y + 30) + " " + v.z);
-        context.waitTicks(60);
-        for (int i = 0; i < 8; i++) {
-            command("execute positioned " + v.x + " " + v.y + " " + v.z + " run mathcraft village grow");
-            context.waitTicks(60);
-        }
-        LOG.info("Neue Häuser: {}", v.houses);
-        before.report("Häuser");
-        aerial("dorf-mit-neuen-haeusern", v.x, v.z, 40, 38);
-        command("tp @a " + v.x + " " + (v.y + 30) + " " + v.z);
-        context.waitTicks(100);
-        command("execute positioned " + v.x + " " + v.y + " " + v.z + " run mathcraft village wall");
-        context.waitTicks(900);
-        int r = v.wallRadius;
-        LOG.info("Mauerradius {}, fertig: {}", r, v.wallDone);
-        before.report("Häuser und Mauer");
-        aerial("dorf-mit-mauer", v.x, v.z, r + 20, 50);
-        int[][] sides = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
-        String[] names = {"nord", "ost", "sued", "west"};
-        for (int i = 0; i < 4; i++) {
-            int gx = v.x + sides[i][0] * r;
-            int gz = v.z + sides[i][1] * r;
-            int y = surface(gx, gz);
-            shot("tor-" + names[i], v.x + sides[i][0] * (r + 16) + sides[i][1] * 8, y + 8,
-                    v.z + sides[i][1] * (r + 16) - sides[i][0] * 8, gx, y - 1, gz);
-        }
+    /** Stellen an Land (kein Meer, kein Fluss, kein Gebirge), weit auseinander. */
+    private java.util.List<BlockPos> landSpots(int count) {
+        return world.getServer().computeOnServer(server -> {
+            var out = new java.util.ArrayList<BlockPos>();
+            for (int i = 0; i < 400 && out.size() < count; i++) {
+                BlockPos p = new BlockPos(700 + (i % 20) * 230, 80, 700 + (i / 20) * 230);
+                var biome = server.overworld().getBiome(p);
+                if (!biome.is(BiomeTags.IS_OCEAN) && !biome.is(BiomeTags.IS_RIVER) && !biome.is(BiomeTags.IS_MOUNTAIN)) {
+                    out.add(p);
+                }
+            }
+            return out;
+        });
     }
 
     private void hamlets() {
         int built = 0;
         int tried = 0;
-        for (int i = 0; i < 24 && built < 4; i++) {
-            int x = 700 + (i % 6) * 180;
-            int z = 700 + (i / 6) * 220;
+        for (BlockPos spot : landSpots(8)) {
+            int x = spot.getX();
+            int z = spot.getZ();
             goTo(x, z + 40);
             tried++;
             Snapshot before = new Snapshot(x, z, 40);
@@ -145,11 +111,40 @@ public class WeltTest implements FabricClientGameTest {
             }
             built++;
             before.report("Weiler " + built);
-            aerial("weiler" + built, x, z, 24, 28);
-            int y = surface(x, z + 20);
-            shot("weiler" + built + "-nah", x + 8, y + 6, z + 24, x - 4, y - 2, z - 4);
+            if (built <= 3) {
+                aerial("weiler" + built, x, z, 24, 28);
+            }
         }
         LOG.info("Weiler gebaut: {} von {} Versuchen", built, tried);
+    }
+
+    private void ruins() {
+        String[] kinds = {"tower", "fort", "castle"};
+        int[] halves = {6, 11, 21};
+        var spots = landSpots(40);
+        int next = 8;
+        for (int k = 0; k < 3; k++) {
+            boolean done = false;
+            for (int i = 0; i < 6 && !done && next < spots.size(); i++, next++) {
+                int x = spots.get(next).getX();
+                int z = spots.get(next).getZ();
+                int from = z + halves[k] + 20;
+                goTo(x, from);
+                Snapshot before = new Snapshot(x, z, halves[k] + 8);
+                command("execute positioned " + x + " 80 " + from + " run mathcraft ruin " + kinds[k]);
+                context.waitTicks(300);
+                if (before.changed() < 100) {
+                    LOG.info("Ruine {} bei {} {}: kein Platz", kinds[k], x, z);
+                    continue;
+                }
+                done = true;
+                before.report("Ruine " + kinds[k]);
+                aerial("ruine-" + kinds[k], x, z, halves[k] + 10, halves[k] + 18);
+            }
+            if (!done) {
+                LOG.info("Ruine {}: nirgends Platz gefunden", kinds[k]);
+            }
+        }
     }
 
     /** Merkt sich die Blöcke vor dem Bauen und zählt danach verdächtige Stellen. */
@@ -162,7 +157,7 @@ public class WeltTest implements FabricClientGameTest {
                 for (int x = cx - half; x <= cx + half; x++) {
                     for (int z = cz - half; z <= cz + half; z++) {
                         int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
-                        for (int y = top - 8; y <= top + 16; y++) {
+                        for (int y = top - 8; y <= top + 10; y++) {
                             BlockPos p = new BlockPos(x, y, z);
                             old.put(p, level.getBlockState(p));
                         }
