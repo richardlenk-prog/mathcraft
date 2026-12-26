@@ -68,21 +68,20 @@ public class BilderTest implements FabricClientGameTest {
         context.waitTicks(100);
         for (int style = 0; style < 5; style++) {
             for (int t = 0; t < 3; t++) {
-                command("summon mathcraft:" + types[t] + " " + (196 + 2 * t) + ".5 " + y + " " + (200 + 20 * style)
-                        + ".5 {NoAI:1b,Rotation:[180f,0f]}");
+                command("summon mathcraft:" + types[t] + " " + (196 + 2 * t + 30 * style) + ".5 " + y + " 200.5 {NoAI:1b,Rotation:[180f,0f]}");
             }
         }
         context.waitTicks(40);
         world.getServer().runOnServer(server -> {
             ServerLevel level = server.overworld();
-            for (GuardEntity guard : level.getEntitiesOfClass(GuardEntity.class, new AABB(180, y - 5, 190, 220, y + 8, 300))) {
-                guard.setStyle((guard.blockPosition().getZ() - 200) / 20);
+            for (GuardEntity guard : level.getEntitiesOfClass(GuardEntity.class, new AABB(180, y - 5, 190, 360, y + 8, 210))) {
+                guard.setStyle((guard.blockPosition().getX() - 195) / 30);
                 guard.equip();
             }
         });
         for (int style = 0; style < 5; style++) {
-            double z = 200.5 + 20 * style;
-            shot("waechter-" + styles[style], 198.5, y + 0.6, z - 4.2, 198.5, y + 1.1, z);
+            double x = 198.5 + 30 * style;
+            shot("waechter-" + styles[style], x, y + 0.4, 197.0, x, y + 1.0, 200.5);
         }
     }
 
@@ -100,6 +99,7 @@ public class BilderTest implements FabricClientGameTest {
             context.waitTicks(40);
         }
         shot("dorf-haeuser", 30, y + 25, 30, 0, y, 0);
+        shot("dorf-strasse", 4.5, y + 6, -4.5, -10, y + 1, 8);
         command("tp @a 0.5 " + (y + 30) + " 0.5");
         context.waitTicks(40);
         command("execute positioned 0 " + y + " 0 run mathcraft village wall");
@@ -151,7 +151,8 @@ public class BilderTest implements FabricClientGameTest {
         context.waitTicks(100);
         command("execute positioned 600 " + y + " 600 run mathcraft hamlet build");
         context.waitTicks(400);
-        shot("weiler-von-oben", 626, y + 32, 586, 600, y, 560);
-        shot("weiler-aus-der-naehe", 603, y + 5, 578, 594, y + 1, 555);
+        shot("weiler-von-oben", 618, y + 30, 590, 600, y, 560);
+        shot("weiler-aus-der-naehe", 606, y + 7, 581, 594, y + 1, 553);
+        shot("weiler-felder", 585, y + 9, 592, 600, y, 575);
     }
 }

@@ -111,9 +111,8 @@ public class Mathcraft implements ModInitializer {
             VillageService.tick(level, players, time, pos.season(), config, RNG);
         }
 
-        if (config.hamletsEnabled) {
-            HamletService.tick(level, players, time, config);
-        }
+        // Immer aufrufen: Ein per Befehl gestarteter Weiler wird auch gebaut, wenn keine von selbst entstehen sollen.
+        HamletService.tick(level, players, time, config);
 
         Disasters.tick(level, players, time, config, pos, w, RNG);
     }

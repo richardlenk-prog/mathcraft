@@ -77,7 +77,7 @@ public final class HamletService {
 
     public static void tick(ServerLevel level, List<ServerPlayer> players, long time, MathcraftConfig cfg) {
         QUEUE.process(level, BUILD_PER_TICK);
-        if (time % 100 != 75 || !QUEUE.isEmpty()) {
+        if (!cfg.hamletsEnabled || time % 100 != 75 || !QUEUE.isEmpty()) {
             return;
         }
         long seed = level.getSeed();
