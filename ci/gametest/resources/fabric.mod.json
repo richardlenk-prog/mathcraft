@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "mathcraft-test",
+  "version": "1.0.0",
+  "name": "Mathcraft Spieltest",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-client-gametest": ["dev.mathcraft.test.BilderTest"]
+  }
+}

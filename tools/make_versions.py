@@ -221,7 +221,7 @@ public class GuardRenderer extends HumanoidMobRenderer<GuardEntity, HumanoidMode
 def build(version, target):
     out = target / version
     shutil.copytree(ROOT, out, ignore=shutil.ignore_patterns(
-        "build", ".gradle", "out", "*.class", "javac.*.args", "make_versions.py", "run", "__pycache__", "README.md", ".git", ".github"))
+        "build", ".gradle", "out", "*.class", "javac.*.args", "make_versions.py", "run", "__pycache__", "README.md", ".git", ".github", "ci"))
     p = Project(out)
     v = key(version)
     if v < (26, 4, 0):

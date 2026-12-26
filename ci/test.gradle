@@ -1,0 +1,20 @@
+
+// Nur für den Spieltest auf GitHub: startet Minecraft mit der Mod und macht Screenshots.
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "mathcraft-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
+dependencies {
+	productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+tasks.register("runProductionClientGameTest", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+	jvmArgs.add("-Dfabric.client.gametest")
+	useXVFB = true
+}

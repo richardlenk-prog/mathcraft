@@ -1,0 +1,47 @@
+name: Spieltest mit Bildern
+
+on:
+  push:
+    branches: [mathcraft-mod]
+    paths: ['src/**', 'ci/**', '.github/workflows/bilder.yml', 'build.gradle', 'gradle.properties']
+  workflow_dispatch:
+
+concurrency:
+  group: bilder-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bilder:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Grafik für den Bildschirm ohne Monitor
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
+      - name: Spieltest
+        run: |
+          mkdir -p src/gametest && cp -r ci/gametest/. src/gametest/
+          cat ci/test.gradle >> build.gradle
+          mkdir -p "$RUNNER_TEMP/bilder"
+          timeout 1500 sh gradlew runProductionClientGameTest --no-daemon --stacktrace > "$RUNNER_TEMP/bilder/test.log" 2>&1 \
+            && echo ok > "$RUNNER_TEMP/bilder/status.txt" || echo fehler > "$RUNNER_TEMP/bilder/status.txt"
+      - name: Bilder und Protokoll in den Zweig "bilder" schreiben
+        if: ${{ !cancelled() }}
+        env:
+          QUELLE: ${{ github.sha }}
+        run: |
+          find . -path '*screenshots*' -name '*.png' -exec cp {} "$RUNNER_TEMP/bilder/" \;
+          cd "$RUNNER_TEMP/bilder"
+          echo "$QUELLE" > stand.txt
+          git init -q -b bilder
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Spieltest für $QUELLE"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bilder
