@@ -23,13 +23,13 @@ jobs:
           distribution: temurin
           java-version: '25'
       - name: Grafik für den Bildschirm ohne Monitor
-        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers xvfb
       - name: Spieltest
         run: |
           mkdir -p src/gametest && cp -r ci/gametest/. src/gametest/
           cat ci/test.gradle >> build.gradle
           mkdir -p "$RUNNER_TEMP/bilder"
-          timeout 1500 sh gradlew runProductionClientGameTest --no-daemon --stacktrace > "$RUNNER_TEMP/bilder/test.log" 2>&1 \
+          timeout 1800 xvfb-run -a sh gradlew runClientGameTest --no-daemon --stacktrace > "$RUNNER_TEMP/bilder/test.log" 2>&1 \
             && echo ok > "$RUNNER_TEMP/bilder/status.txt" || echo fehler > "$RUNNER_TEMP/bilder/status.txt"
       - name: Bilder und Protokoll in den Zweig "bilder" schreiben
         if: ${{ !cancelled() }}
