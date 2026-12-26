@@ -1,0 +1,75 @@
+name: Alle Versionen bauen
+
+on:
+  push:
+    branches: [mathcraft-mod]
+  workflow_dispatch:
+
+concurrency:
+  group: bauen-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bauen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.21', '1.21.1', '1.21.2', '1.21.3', '1.21.4', '1.21.5', '1.21.6', '1.21.7', '1.21.8', '1.21.9', '1.21.10', '1.21.11', '26.1', '26.1.1', '26.1.2', '26.2', '26.3', '26.4', '26.4.1']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Projekt für diese Version erzeugen
+        run: python3 tools/make_versions.py "$RUNNER_TEMP/versionen"
+      - name: Bauen
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/ergebnis"
+          cd "$RUNNER_TEMP/versionen/$VERSION"
+          if sh gradlew build --no-daemon --stacktrace > "$RUNNER_TEMP/ergebnis/$VERSION.log" 2>&1; then
+            echo ok > "$RUNNER_TEMP/ergebnis/$VERSION.status"
+            find build/libs -name '*.jar' ! -name '*-sources.jar' -exec cp {} "$RUNNER_TEMP/ergebnis/" \;
+          else
+            echo fehler > "$RUNNER_TEMP/ergebnis/$VERSION.status"
+            grep -E "error:|warning: \[removal\]|symbol:|location:|What went wrong" -A2 "$RUNNER_TEMP/ergebnis/$VERSION.log" | head -300 || true
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ergebnis-${{ matrix.version }}
+          path: ${{ runner.temp }}/ergebnis/
+
+  sammeln:
+    needs: bauen
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/alle
+          pattern: ergebnis-*
+          merge-multiple: true
+      - name: Ergebnisse in den Zweig "ergebnisse" schreiben
+        env:
+          QUELLE: ${{ github.sha }}
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir zweig && cp -r alle/. zweig/
+          cd zweig
+          echo "$QUELLE" > stand.txt
+          for f in *.status; do echo "${f%.status} $(cat "$f")"; done | sort -V | tee uebersicht.txt
+          git init -q -b ergebnisse
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Bau-Ergebnisse für $QUELLE"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ergebnisse

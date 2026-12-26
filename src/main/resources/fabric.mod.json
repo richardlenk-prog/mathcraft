@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "mathcraft",
+  "version": "${version}",
+  "name": "Mathcraft",
+  "description": "Minecraft nach einfachen Regeln: Jahreszeiten, Wind und wandernde Wüsten, Klima mit Wolken, Schnee, Regen und Regenschatten, Erdbeben mit Nachbeben, Lawinen, Flutwellen und Waldbrände, wachsende Dörfer mit Stadtmauer und Wächtern sowie ein wandernder Händler mit besseren Angeboten.",
+  "authors": [],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.mathcraft.Mathcraft"
+    ],
+    "client": [
+      "dev.mathcraft.client.MathcraftClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

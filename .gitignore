@@ -1,0 +1,7 @@
+build/
+.gradle/
+out/
+run/
+*.class
+javac.*.args
+__pycache__/
