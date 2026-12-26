@@ -1,5 +1,6 @@
 package dev.mathcraft.test;
 
+import dev.mathcraft.Mathcraft;
 import dev.mathcraft.entity.GuardEntity;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -24,10 +25,16 @@ public class BilderTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         this.context = context;
+        // Für ruhige Bilder: keine Zufallsereignisse, keine Weiler von selbst.
+        Mathcraft.config.hamletsEnabled = false;
+        Mathcraft.config.disastersEnabled = false;
+        Mathcraft.config.dunesEnabled = false;
+        Mathcraft.config.seasonsEnabled = false;
+        Mathcraft.config.climateEnabled = false;
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             this.world = singleplayer;
-            context.runOnClient(mc -> mc.options.renderDistance().set(10));
-            singleplayer.getConnection().waitForChunksRender();
+            context.runOnClient(mc -> mc.options.renderDistance().set(8));
+            context.waitTicks(100);
             ground = singleplayer.getServer().computeOnServer(
                     server -> server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, 8, 8));
             command("gamemode spectator @a");
@@ -46,7 +53,7 @@ public class BilderTest implements FabricClientGameTest {
     private void shot(String name, double x, double y, double z, double lx, double ly, double lz) {
         command("tp @a " + x + " " + y + " " + z + " facing " + lx + " " + ly + " " + lz);
         context.waitTicks(20);
-        world.getConnection().waitForChunksRender();
+        context.waitTicks(100);
         context.waitTicks(40);
         context.takeScreenshot(TestScreenshotOptions.of(name).withSize(1280, 720));
         LOG.info("Bild {} gemacht", name);
@@ -58,7 +65,7 @@ public class BilderTest implements FabricClientGameTest {
         String[] types = {"guard_knight", "guard_archer", "guard_captain"};
         String[] styles = {"ebene", "taiga", "wueste", "savanne", "schnee"};
         command("tp @a 200 " + (y + 4) + " 190");
-        world.getConnection().waitForChunksRender();
+        context.waitTicks(100);
         for (int style = 0; style < 5; style++) {
             for (int t = 0; t < 3; t++) {
                 command("summon mathcraft:" + types[t] + " " + (196 + 2 * t) + ".5 " + y + " " + (200 + 20 * style)
@@ -82,7 +89,7 @@ public class BilderTest implements FabricClientGameTest {
     private void village() {
         int y = ground;
         command("tp @a 0.5 " + (y + 30) + " 0.5");
-        world.getConnection().waitForChunksRender();
+        context.waitTicks(100);
         command("setblock 0 " + y + " 0 minecraft:bell");
         context.waitTicks(220);
         for (int i = 0; i < 16; i++) {
@@ -140,7 +147,7 @@ public class BilderTest implements FabricClientGameTest {
     private void hamlet() {
         int y = ground;
         command("tp @a 600.5 " + (y + 30) + " 600.5");
-        world.getConnection().waitForChunksRender();
+        context.waitTicks(100);
         context.waitTicks(100);
         command("execute positioned 600 " + y + " 600 run mathcraft hamlet build");
         context.waitTicks(400);
