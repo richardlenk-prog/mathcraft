@@ -142,8 +142,9 @@ def before_1_21_6(p):
     p.sub(f, "import net.minecraft.world.level.storage.ValueInput;\nimport net.minecraft.world.level.storage.ValueOutput;\n", "")
     p.sub(f, "import net.minecraft.core.registries.Registries;\n",
           "import net.minecraft.core.registries.Registries;\nimport net.minecraft.nbt.CompoundTag;\n")
-    p.sub(f, "addAdditionalSaveData(ValueOutput output)", "addAdditionalSaveData(CompoundTag output)")
-    p.sub(f, "readAdditionalSaveData(ValueInput input)", "readAdditionalSaveData(CompoundTag input)")
+    # Vor 1.21.6 sind diese beiden Methoden in Mob öffentlich.
+    p.sub(f, "protected void addAdditionalSaveData(ValueOutput output)", "public void addAdditionalSaveData(CompoundTag output)")
+    p.sub(f, "protected void readAdditionalSaveData(ValueInput input)", "public void readAdditionalSaveData(CompoundTag input)")
 
 
 def before_1_21_5(p):
