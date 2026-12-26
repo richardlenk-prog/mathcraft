@@ -26,6 +26,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: bauen-${{ matrix.version }}-${{ hashFiles('tools/make_versions.py') }}
+          restore-keys: bauen-
       - name: Projekt für diese Version erzeugen
         run: python3 tools/make_versions.py "$RUNNER_TEMP/versionen"
       - name: Bauen
@@ -35,8 +42,16 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ergebnis"
           cd "$RUNNER_TEMP/versionen/$VERSION"
           bauen() { sh gradlew build --no-daemon --stacktrace > "$RUNNER_TEMP/ergebnis/$VERSION.log" 2>&1; }
-          # Die Download-Server bremsen manchmal (429): dann nach einer Pause noch einmal.
-          if bauen || { grep -q "code 429" "$RUNNER_TEMP/ergebnis/$VERSION.log" && sleep 90 && bauen; }; then
+          # Die Download-Server bremsen manchmal (429): dann nach Pausen erneut versuchen.
+          mehrmals() {
+            for pause in 90 180 300 0; do
+              bauen && return 0
+              grep -q "code 429" "$RUNNER_TEMP/ergebnis/$VERSION.log" || return 1
+              sleep $pause
+            done
+            return 1
+          }
+          if mehrmals; then
             echo ok > "$RUNNER_TEMP/ergebnis/$VERSION.status"
             find build/libs -name '*.jar' ! -name '*-sources.jar' -exec cp {} "$RUNNER_TEMP/ergebnis/" \;
           else
