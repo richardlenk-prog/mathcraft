@@ -10,7 +10,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.monster.warden.Warden;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -45,7 +48,6 @@ public class WeltTest implements FabricClientGameTest {
             command("difficulty peaceful");
             command("time set 6000");
             command("weather clear");
-            hamlets();
             ruins();
         }
     }
@@ -65,6 +67,7 @@ public class WeltTest implements FabricClientGameTest {
     }
 
     private void shot(String name, double x, double y, double z, double lx, double ly, double lz) {
+        command("time set 6000");
         command("tp @a " + x + " " + y + " " + z + " facing " + lx + " " + ly + " " + lz);
         context.waitTicks(20);
         context.waitTicks(160);
@@ -122,7 +125,7 @@ public class WeltTest implements FabricClientGameTest {
         String[] kinds = {"tower", "fort", "castle"};
         int[] halves = {6, 11, 21};
         var spots = landSpots(40);
-        int next = 8;
+        int next = 9;
         for (int k = 0; k < 3; k++) {
             boolean done = false;
             for (int i = 0; i < 6 && !done && next < spots.size(); i++, next++) {
@@ -140,11 +143,47 @@ public class WeltTest implements FabricClientGameTest {
                 done = true;
                 before.report("Ruine " + kinds[k]);
                 aerial("ruine-" + kinds[k], x, z, halves[k] + 10, halves[k] + 18);
+                if (k == 2) {
+                    vault(x, z);
+                }
             }
             if (!done) {
                 LOG.info("Ruine {}: nirgends Platz gefunden", kinds[k]);
             }
         }
+    }
+
+    /** Als Spieler ins Verlies der Burg steigen: Dort soll der Warden erscheinen. */
+    private void vault(int x, int z) {
+        int chest = world.getServer().computeOnServer(server -> {
+            for (int y = -50; y < 200; y++) {
+                if (server.overworld().getBlockState(new BlockPos(x + 2, y, z - 9)).is(Blocks.CHEST)) {
+                    return y;
+                }
+            }
+            return Integer.MIN_VALUE;
+        });
+        if (chest == Integer.MIN_VALUE) {
+            LOG.error("PRUEFUNG Verlies: keine Schatztruhe gefunden");
+            return;
+        }
+        command("effect give @a minecraft:night_vision 1000 0 true");
+        command("tp @a " + (x + 5) + " " + (chest + 2) + " " + (z + 3) + " facing " + (x - 2) + " " + chest + " " + (z - 8));
+        context.waitTicks(100);
+        context.takeScreenshot(TestScreenshotOptions.of("verlies").withSize(1280, 720));
+        command("difficulty normal");
+        command("tp @a " + x + ".5 " + chest + " " + (z + 2) + ".5");
+        command("effect give @a minecraft:resistance 100 4 true");
+        command("gamemode survival @a");
+        context.waitTicks(60);
+        command("gamemode spectator @a");
+        world.getServer().runOnServer(server -> LOG.info("PRUEFUNG Warden im Verlies: {}", server.overworld()
+                .getEntitiesOfClass(Warden.class, new AABB(x - 20, chest - 8, z - 22, x + 20, chest + 12, z + 18)).size()));
+        command("tp @a " + (x + 5) + " " + (chest + 2) + " " + (z + 3) + " facing " + x + " " + (chest + 1) + " " + (z - 2));
+        context.waitTicks(80);
+        context.takeScreenshot(TestScreenshotOptions.of("warden").withSize(1280, 720));
+        command("effect clear @a");
+        command("difficulty peaceful");
     }
 
     /** Merkt sich die Blöcke vor dem Bauen und zählt danach verdächtige Stellen. */

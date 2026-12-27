@@ -194,7 +194,12 @@ public final class RuinService {
             }
         }
         List<RuinPlan.Cell> special = new ArrayList<>();
+        // In sehr tiefen Welten (zum Beispiel Flachland) ist unter der Burg kein Platz für das Verlies.
+        boolean deepEnough = g - 12 >= level.dimensionType().minY();
         for (RuinPlan.Cell c : design.cells()) {
+            if (!deepEnough && c.dy() < -1) {
+                continue;
+            }
             BlockPos p = new BlockPos(cx + c.dx(), g + c.dy(), cz + c.dz());
             blocks.put(p, state(c, p));
             if (c.mat() == RuinPlan.Mat.CHEST_RUIN || c.mat() == RuinPlan.Mat.CHEST_CASTLE

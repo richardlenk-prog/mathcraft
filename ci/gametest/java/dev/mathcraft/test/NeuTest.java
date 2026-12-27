@@ -74,9 +74,6 @@ public class NeuTest implements FabricClientGameTest {
         shot("burg-von-oben", 634, y + 38, 36, 600, y + 2, -2);
         shot("burg-vom-tor", 605, y + 5, 36, 600, y + 6, 0);
         shot("burg-hof", 608, y + 6, 14, 598, y + 3, -6);
-        command("effect give @a minecraft:night_vision 1000 0 true");
-        shot("verlies", 605, y - 6, 3, 598, y - 8, -8);
-        command("effect clear @a");
         world.getServer().runOnServer(server -> {
             var level = server.overworld();
             int chests = 0;
@@ -94,20 +91,6 @@ public class NeuTest implements FabricClientGameTest {
             }
             LOG.info("PRUEFUNG Burg: {} Truhen, {} belegte Fächer", chests, items);
         });
-        // Als Spieler ins Verlies: der Warden soll erscheinen.
-        command("difficulty normal");
-        command("tp @a 600.5 " + (y - 9) + " 2.5");
-        command("gamemode survival @a");
-        command("effect give @a minecraft:resistance 100 4 true");
-        context.waitTicks(100);
-        command("gamemode spectator @a");
-        world.getServer().runOnServer(server -> LOG.info("PRUEFUNG Warden im Verlies: {}", server.overworld()
-                .getEntitiesOfClass(net.minecraft.world.entity.monster.warden.Warden.class,
-                        new AABB(580, y - 20, -22, 620, y + 10, 22)).size()));
-        command("effect give @a minecraft:night_vision 1000 0 true");
-        shot("warden", 606, y - 6, 3, 600, y - 8, -3);
-        command("effect clear @a");
-        command("difficulty peaceful");
     }
 
     private void city(int x) {
