@@ -141,8 +141,13 @@ public class WeltTest implements FabricClientGameTest {
                     continue;
                 }
                 done = true;
+                BlockPos built = dev.mathcraft.village.RuinService.lastBuilt();
+                x = built.getX();
+                z = built.getZ();
                 before.report("Ruine " + kinds[k]);
                 aerial("ruine-" + kinds[k], x, z, halves[k] + 10, halves[k] + 18);
+                int eye = surface(x, z + halves[k] + 8);
+                shot("ruine-" + kinds[k] + "-nah", x + halves[k], eye + 7, z + halves[k] + 10, x, eye, z);
                 if (k == 2) {
                     vault(x, z);
                 }

@@ -4,6 +4,7 @@ import dev.mathcraft.Mathcraft;
 import dev.mathcraft.config.MathcraftConfig;
 import dev.mathcraft.model.RuinPlan;
 import dev.mathcraft.model.RuinRegistry;
+import dev.mathcraft.world.GameTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -30,6 +31,7 @@ import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.AABB;
@@ -40,6 +42,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -127,85 +130,172 @@ public final class RuinService {
         }
     }
 
-    /** Baut eine Ruine, wenn das Gelände passt. */
-    private static boolean build(ServerLevel level, RuinPlan.Kind kind, int cx, int cz, long seed) {
+    /** Breite des Übergangs zwischen Ruine und unberührtem Gelände. */
+    private static final int BLEND = 9;
+    private static final int[] SHIFT = {0, -10, 10, -20, 20};
+
+    /** Wo zuletzt gebaut wurde (auch für den Spieltest). */
+    private static BlockPos lastBuilt;
+
+    public static BlockPos lastBuilt() {
+        return lastBuilt;
+    }
+
+    /** Sucht rund um die Wunschstelle die flachste passende Fläche und baut dort. */
+    private static boolean build(ServerLevel level, RuinPlan.Kind kind, int wantedX, int wantedZ, long seed) {
+        int cx = 0;
+        int cz = 0;
+        int g = 0;
+        int best = Integer.MAX_VALUE;
+        for (int dx : SHIFT) {
+            for (int dz : SHIFT) {
+                int[] fit = survey(level, kind, wantedX + dx, wantedZ + dz);
+                // Lieber etwas weiter weg als am Hang
+                int score = fit == null ? Integer.MAX_VALUE : fit[0] * 100 + Math.abs(dx) + Math.abs(dz);
+                if (score < best) {
+                    best = score;
+                    cx = wantedX + dx;
+                    cz = wantedZ + dz;
+                    g = fit[1];
+                }
+            }
+        }
+        if (best == Integer.MAX_VALUE) {
+            return false;
+        }
+        place(level, kind, cx, cz, g, seed);
+        return true;
+    }
+
+    /** Prüft eine Stelle. Ergebnis: {Höhenunterschied, Bauhöhe} oder {@code null}, wenn sie nicht geht. */
+    private static int[] survey(ServerLevel level, RuinPlan.Kind kind, int cx, int cz) {
         int h = kind.half;
-        for (int x = cx - h; x <= cx + h + 15; x += 16) {
-            for (int z = cz - h; z <= cz + h + 15; z += 16) {
-                if (!level.hasChunkAt(new BlockPos(Math.min(x, cx + h), 64, Math.min(z, cz + h)))) {
-                    return false;
+        int reach = h + BLEND;
+        for (int x = cx - reach; x <= cx + reach + 15; x += 16) {
+            for (int z = cz - reach; z <= cz + reach + 15; z += 16) {
+                if (!level.hasChunkAt(new BlockPos(Math.min(x, cx + reach), 64, Math.min(z, cz + reach)))) {
+                    return null;
                 }
             }
         }
         if (VillageService.hasVillageWithin(cx, cz, RuinPlan.VILLAGE_DISTANCE)) {
-            return false;
+            return null;
         }
-        // Gelände: überwiegend trocken, natürlich und nicht zu steil.
         List<Integer> heights = new ArrayList<>();
         int wet = 0;
         int total = 0;
         for (int x = cx - h; x <= cx + h; x += 2) {
             for (int z = cz - h; z <= cz + h; z += 2) {
                 total++;
-                int g = Terrain.dryGround(level, x, z);
-                if (g == Integer.MIN_VALUE) {
+                int y = Terrain.dryGround(level, x, z);
+                if (y == Integer.MIN_VALUE) {
                     wet++;
-                } else if (HouseBuilder.isNatural(level.getBlockState(new BlockPos(x, g - 1, z)))) {
-                    heights.add(g);
+                } else if (HouseBuilder.isNatural(level.getBlockState(new BlockPos(x, y - 1, z)))) {
+                    heights.add(y);
                 } else {
-                    return false;
+                    return null;
                 }
             }
         }
-        if (heights.isEmpty() || wet * 8 > total) {
-            return false;
+        if (heights.isEmpty() || wet * 12 > total) {
+            return null;
         }
         heights.sort(null);
-        if (heights.get(heights.size() * 9 / 10) - heights.get(heights.size() / 10) > 9) {
-            return false;
-        }
-        int g = heights.get(heights.size() / 2);
+        int span = heights.get(heights.size() * 9 / 10) - heights.get(heights.size() / 10);
+        return span > 6 ? null : new int[]{span, heights.get(heights.size() / 2)};
+    }
 
+    private static void place(ServerLevel level, RuinPlan.Kind kind, int cx, int cz, int g, long seed) {
+        int h = kind.half;
+        int reach = h + BLEND;
         RuinPlan.Design design = RuinPlan.design(kind, seed);
-        Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
+        // In sehr tiefen Welten (zum Beispiel Flachland) ist unter der Burg kein Platz für das Verlies.
+        boolean deepEnough = g - 12 >= level.dimensionType().minY();
+        // Säulen, in denen Mauern oder Einrichtung stehen
+        Set<Long> walls = new HashSet<>();
+        for (RuinPlan.Cell c : design.cells()) {
+            if (c.dy() >= 0 && c.mat() != RuinPlan.Mat.AIR && c.mat() != RuinPlan.Mat.RUBBLE
+                    && c.mat() != RuinPlan.Mat.COBWEB) {
+                walls.add(column(cx + c.dx(), cz + c.dz()));
+            }
+        }
         Set<BlockPos> felled = new HashSet<>();
-        if (!Terrain.fell(level, cx - h, cz - h, cx + h, cz + h, g - 2, g + 20, felled)) {
-            return false;
-        }
-        for (BlockPos log : felled) {
-            blocks.put(log, Blocks.AIR.defaultBlockState());
-        }
-        // Platz freiräumen und Senken unter dem Hof auffüllen
-        for (int x = cx - h; x <= cx + h; x++) {
-            for (int z = cz - h; z <= cz + h; z++) {
-                for (int y = g; y <= g + 16; y++) {
-                    BlockPos p = new BlockPos(x, y, z);
-                    if (!level.getBlockState(p).isAir()) {
-                        blocks.put(p, Blocks.AIR.defaultBlockState());
+        Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
+        // Gelände anpassen: innen eben, außen ein unregelmäßiger, sanfter Übergang ins Gelände
+        for (int x = cx - reach; x <= cx + reach; x++) {
+            for (int z = cz - reach; z <= cz + reach; z++) {
+                int natural = Terrain.dryGround(level, x, z);
+                if (natural == Integer.MIN_VALUE) {
+                    continue;
+                }
+                boolean wall = walls.contains(column(x, z));
+                int target = target(x - cx, z - cz, h, g, natural, seed);
+                BlockState top = level.getBlockState(new BlockPos(x, natural - 1, z));
+                if (!HouseBuilder.isNatural(top)) {
+                    continue;
+                }
+                boolean tree = level.getBlockState(new BlockPos(x, natural, z)).is(GameTags.LOGS);
+                if (tree && !wall) {
+                    // Der Baum bleibt stehen, sein Boden auch.
+                    continue;
+                }
+                if (wall) {
+                    Terrain.fell(level, x, z, x, z, natural, g + 18, felled);
+                }
+                BlockState under = top.is(Blocks.SAND) ? Blocks.SANDSTONE.defaultBlockState()
+                        : top.is(Blocks.STONE) ? Blocks.STONE.defaultBlockState() : Blocks.DIRT.defaultBlockState();
+                if (target > natural) {
+                    blocks.put(new BlockPos(x, natural - 1, z), under);
+                    for (int y = natural; y < target - 1; y++) {
+                        blocks.put(new BlockPos(x, y, z), under);
                     }
-                }
-                int bottom = Terrain.dryGround(level, x, z);
-                if (bottom == Integer.MIN_VALUE) {
-                    bottom = g - 4;
-                }
-                for (int y = Math.max(bottom, g - 10); y < g; y++) {
-                    blocks.put(new BlockPos(x, y, z), Blocks.COBBLESTONE.defaultBlockState());
+                    blocks.put(new BlockPos(x, target - 1, z), top);
+                } else if (target < natural) {
+                    for (int y = target; y <= natural + 1; y++) {
+                        BlockPos p = new BlockPos(x, y, z);
+                        BlockState old = level.getBlockState(p);
+                        if (!old.isAir() && !old.is(GameTags.LOGS) && !old.is(GameTags.LEAVES)) {
+                            blocks.put(p, Blocks.AIR.defaultBlockState());
+                        }
+                    }
+                    blocks.put(new BlockPos(x, target - 1, z), top);
                 }
             }
         }
         List<RuinPlan.Cell> special = new ArrayList<>();
-        // In sehr tiefen Welten (zum Beispiel Flachland) ist unter der Burg kein Platz für das Verlies.
-        boolean deepEnough = g - 12 >= level.dimensionType().minY();
+        Map<Long, BlockPos> crowns = new HashMap<>();
         for (RuinPlan.Cell c : design.cells()) {
             if (!deepEnough && c.dy() < -1) {
                 continue;
             }
             BlockPos p = new BlockPos(cx + c.dx(), g + c.dy(), cz + c.dz());
+            int mix = Math.floorMod(p.getX() * 31 + p.getZ() * 57 + p.getX() * p.getZ() * 3, 20);
+            if (c.mat() == RuinPlan.Mat.FLOOR && mix < 11) {
+                // Lücken im Pflaster: dort bleibt Gras, hier und da wächst wieder etwas.
+                BlockState ground = blocks.getOrDefault(p, level.getBlockState(p));
+                if (mix < 3 && ground.is(Blocks.GRASS_BLOCK)) {
+                    blocks.putIfAbsent(p.above(), Blocks.SHORT_GRASS.defaultBlockState());
+                }
+                continue;
+            }
             blocks.put(p, state(c, p));
+            if (c.mat() == RuinPlan.Mat.WALL && c.dy() >= 0) {
+                crowns.merge(column(p.getX(), p.getZ()), p, (a, b) -> a.getY() > b.getY() ? a : b);
+            }
             if (c.mat() == RuinPlan.Mat.CHEST_RUIN || c.mat() == RuinPlan.Mat.CHEST_CASTLE
                     || c.mat() == RuinPlan.Mat.CHEST_TREASURE || c.mat() == RuinPlan.Mat.SPAWNER) {
                 special.add(c);
             }
+        }
+        // Büsche auf manchen Mauerkronen
+        BlockState bush = Blocks.OAK_LEAVES.defaultBlockState().setValue(BlockStateProperties.PERSISTENT, true);
+        for (BlockPos crown : crowns.values()) {
+            if (Math.floorMod(crown.getX() * 13 + crown.getZ() * 7, 9) == 0) {
+                blocks.put(crown.above(), bush);
+            }
+        }
+        for (BlockPos log : felled) {
+            blocks.putIfAbsent(log, Blocks.AIR.defaultBlockState());
         }
         List<BuildQueue.Placement> all = new ArrayList<>();
         blocks.forEach((p, s) -> all.add(new BuildQueue.Placement(p, s)));
@@ -221,8 +311,24 @@ public final class RuinService {
         }));
         registry.add(Math.floorDiv(cx, RuinPlan.REGION), Math.floorDiv(cz, RuinPlan.REGION), kind.ordinal(), cx, g, cz);
         save();
+        lastBuilt = new BlockPos(cx, g, cz);
         Mathcraft.LOGGER.info("Mathcraft: {} bei {} {} {}", kind.germanName, cx, g, cz);
-        return true;
+    }
+
+    private static long column(int x, int z) {
+        return ((long) x << 32) ^ (z & 0xffffffffL);
+    }
+
+    /** Bodenhöhe nach dem Anpassen: innen die Bauhöhe, nach außen weich zur natürlichen Höhe. */
+    private static int target(int dx, int dz, int half, int g, int natural, long seed) {
+        int core = half - 2;
+        double ex = Math.max(0, Math.abs(dx) - core);
+        double ez = Math.max(0, Math.abs(dz) - core);
+        // Unregelmäßiger Rand, damit keine Quadrate entstehen
+        double wobble = 2.0 * Math.sin((dx + seed % 17) * 0.45) * Math.cos((dz + seed % 13) * 0.38);
+        double t = Math.max(0.0, Math.min(1.0, (Math.hypot(ex, ez) - 2 + wobble) / BLEND));
+        double smooth = t * t * (3 - 2 * t);
+        return (int) Math.round(g + (natural - g) * smooth);
     }
 
     /** Die Blöcke der Ruine. Moos und Risse verteilen sich nach der Position. */
