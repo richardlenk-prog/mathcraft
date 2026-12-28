@@ -111,6 +111,12 @@ public final class TreeFelling {
                     && !natural(level.getBlockState(start))) {
                 start = start.below();
             }
+            // Blätter in der Fallbahn brechen weg, sonst bliebe der Stamm oben in der Krone liegen.
+            for (BlockPos p = start; p.getY() >= target.getY(); p = p.below()) {
+                if (natural(level.getBlockState(p))) {
+                    level.destroyBlock(p, true);
+                }
+            }
             FallingBlockEntity.fall(level, start, lying);
             length++;
         }

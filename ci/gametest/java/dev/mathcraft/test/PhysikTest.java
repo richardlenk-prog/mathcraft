@@ -111,7 +111,7 @@ public class PhysikTest implements FabricClientGameTest {
         int x = 140;
         command("tp @a " + x + " " + (y + 14) + " 20");
         context.waitTicks(100);
-        command("fillbiome " + (x - 32) + " " + (y - 8) + " -16 " + (x + 32) + " " + (y + 8) + " 16 minecraft:river");
+        command("fillbiome " + (x - 32) + " " + (y - 4) + " -16 " + (x + 32) + " " + (y + 8) + " 16 minecraft:river");
         command("fill " + (x - 28) + " " + (y - 2) + " -3 " + (x + 28) + " " + (y - 1) + " 3 minecraft:water");
         context.waitTicks(100);
         command("summon minecraft:item " + x + " " + (y - 0.5) + " 0 {Item:{id:\"minecraft:oak_planks\",count:1}}");
