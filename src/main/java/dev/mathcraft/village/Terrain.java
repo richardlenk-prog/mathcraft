@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Set;
 
 /** Gelände beim Bauen: echte Bodenhöhe unter Bäumen und das Fällen ganzer Bäume, die im Weg stehen. */
-final class Terrain {
+public final class Terrain {
     private Terrain() {
     }
 
@@ -45,7 +45,7 @@ final class Terrain {
      * Alle Stämme des Baums, zu dem dieser Stamm gehört. Leer, wenn es kein gewachsener Baum ist
      * (ein Baum hat Laub, das nicht von Hand gesetzt wurde).
      */
-    static List<BlockPos> tree(ServerLevel level, BlockPos start) {
+    public static List<BlockPos> tree(ServerLevel level, BlockPos start) {
         List<BlockPos> logs = new ArrayList<>();
         Set<BlockPos> seen = new HashSet<>();
         ArrayDeque<BlockPos> open = new ArrayDeque<>();

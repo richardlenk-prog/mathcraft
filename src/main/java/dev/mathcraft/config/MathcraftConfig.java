@@ -49,6 +49,9 @@ public final class MathcraftConfig {
     public boolean traderBetterOffers = true;
     public boolean hamletsEnabled = true;
     public double hamletChance = 0.6;
+    public boolean treeFelling = true;
+    public boolean waterfalls = true;
+    public boolean riverCurrent = true;
     public boolean ruinsEnabled = true;
     public double ruinChance = 0.5;
     public boolean wardensEnabled = true;
@@ -101,6 +104,9 @@ public final class MathcraftConfig {
         c.traderBetterOffers = bool(p, "trader_better_offers", c.traderBetterOffers);
         c.hamletsEnabled = bool(p, "hamlets_enabled", c.hamletsEnabled);
         c.hamletChance = clamp(dbl(p, "hamlet_chance", c.hamletChance), 0.0, 1.0);
+        c.treeFelling = bool(p, "tree_felling", c.treeFelling);
+        c.waterfalls = bool(p, "waterfalls", c.waterfalls);
+        c.riverCurrent = bool(p, "river_current", c.riverCurrent);
         c.ruinsEnabled = bool(p, "ruins_enabled", c.ruinsEnabled);
         c.ruinChance = clamp(dbl(p, "ruin_chance", c.ruinChance), 0.0, 1.0);
         c.wardensEnabled = bool(p, "wardens_enabled", c.wardensEnabled);
@@ -193,6 +199,11 @@ public final class MathcraftConfig {
                 "hamlets_enabled=" + c.hamletsEnabled,
                 "# Anteil der Regionen (192 x 192 Blöcke), die einen Weiler bekommen, wenn sich ein Platz findet (0 bis 1)",
                 "hamlet_chance=" + c.hamletChance,
+                "",
+                "# Physik: Bäume kippen um (Schleichen baut nur einen Block ab), Wasserfälle sprudeln, Flüsse strömen",
+                "tree_felling=" + c.treeFelling,
+                "waterfalls=" + c.waterfalls,
+                "river_current=" + c.riverCurrent,
                 "",
                 "# Ruinen in der Wildnis: zerstörte Türme, Festungen und Burgen mit Schätzen und Zombies",
                 "ruins_enabled=" + c.ruinsEnabled,

@@ -7,6 +7,8 @@ import dev.mathcraft.entity.ModEntities;
 import dev.mathcraft.model.DuneModel;
 import dev.mathcraft.model.Season;
 import dev.mathcraft.model.Wind;
+import dev.mathcraft.physics.TreeFelling;
+import dev.mathcraft.physics.WaterEffects;
 import dev.mathcraft.village.HamletService;
 import dev.mathcraft.village.RuinService;
 import dev.mathcraft.village.WarService;
@@ -55,6 +57,7 @@ public class Mathcraft implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTED.register(VillageService::load);
         ServerLifecycleEvents.SERVER_STARTED.register(HamletService::load);
         ServerLifecycleEvents.SERVER_STARTED.register(RuinService::load);
+        TreeFelling.register();
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             VillageService.save();
             HamletService.save();
@@ -67,6 +70,8 @@ public class Mathcraft implements ModInitializer {
             VillageService.reset();
             HamletService.reset();
             RuinService.reset();
+            TreeFelling.reset();
+            WaterEffects.reset();
             WarService.reset();
         });
         TraderBoost.register();
@@ -120,6 +125,8 @@ public class Mathcraft implements ModInitializer {
         // Immer aufrufen: Ein per Befehl gestarteter Weiler wird auch gebaut, wenn keine von selbst entstehen sollen.
         HamletService.tick(level, players, time, config);
         RuinService.tick(level, players, time, config);
+        TreeFelling.tick(level);
+        WaterEffects.tick(level, players, time, config);
 
         Disasters.tick(level, players, time, config, pos, w, RNG);
     }

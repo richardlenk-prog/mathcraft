@@ -5,6 +5,6 @@
   "name": "Mathcraft Spieltest",
   "environment": "*",
   "entrypoints": {
-    "fabric-client-gametest": ["dev.mathcraft.test.WeltTest"]
+    "fabric-client-gametest": ["dev.mathcraft.test.PhysikTest"]
   }
 }
