@@ -69,13 +69,20 @@ public final class TreeFelling {
         if (logs.isEmpty()) {
             return;
         }
+        // Die ganze Krone: alle Blätter, die über andere Blätter mit diesen Stämmen verbunden sind
         Set<BlockPos> leaves = new HashSet<>();
-        for (BlockPos log : logs) {
-            for (BlockPos p : BlockPos.betweenClosed(log.offset(-4, -2, -4), log.offset(4, 3, 4))) {
-                if (natural(level.getBlockState(p))) {
-                    leaves.add(p.immutable());
+        List<BlockPos> edge = new ArrayList<>(logs);
+        for (int step = 0; step < LeavesBlock.DECAY_DISTANCE + 1 && !edge.isEmpty(); step++) {
+            List<BlockPos> next = new ArrayList<>();
+            for (BlockPos from : edge) {
+                for (Direction d : Direction.values()) {
+                    BlockPos p = from.relative(d);
+                    if (natural(level.getBlockState(p)) && leaves.add(p)) {
+                        next.add(p);
+                    }
                 }
             }
+            edge = next;
         }
         List<BlockPos> ordered = new ArrayList<>(logs);
         ordered.sort(Comparator.comparingInt(BlockPos::getY));
