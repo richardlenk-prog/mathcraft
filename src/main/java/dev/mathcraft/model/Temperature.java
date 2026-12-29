@@ -52,13 +52,14 @@ public final class Temperature {
             }
         }
         t += Math.max(-10, Math.min(30, s.heat()));
-        if (s.inWater()) {
-            t -= 8;
-        }
         t += s.leather() * 3.5;
         // Volle Rüstung in der Hitze macht es schlimmer.
         if (t > 24) {
             t += s.metal() * 1.5;
+        }
+        // Wasser kühlt immer so weit, dass man sich von der Hitze erholt.
+        if (s.inWater()) {
+            t = Math.min(t - 10, 24);
         }
         return t;
     }

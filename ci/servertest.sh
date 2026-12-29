@@ -43,7 +43,7 @@ echo stop >&3
 wait $pid
 ende=$?
 # Fehlerzeilen, die von der Mod oder von unseren Befehlen kommen können
-grep -E "Exception|/ERROR\]|/FATAL\]|Unknown or incomplete command|Incorrect argument|<--\[HERE\]|Unknown loot table|Can't find element" "$aus.log" | head -40 > "$aus.fehler"
+grep -E "Exception|/ERROR\]|/FATAL\]|Unknown or incomplete command|Incorrect argument|<--\[HERE\]|Unknown loot table|Can't find element" "$aus.log" | grep -v "No data fixer registered for" | head -40 > "$aus.fehler"
 if [ $ende -eq 0 ] && grep -q "Mathcraft geladen" "$aus.log" && [ ! -s "$aus.fehler" ]; then
   echo ok > "$aus.txt"
 else

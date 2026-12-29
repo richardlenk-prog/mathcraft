@@ -16,6 +16,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.random.RandomGenerator;
 
@@ -89,7 +90,9 @@ public final class WarService {
         AABB area = area(defender);
         List<GuardEntity> guards = level.getEntitiesOfClass(GuardEntity.class, area);
         List<GuardEntity> raiders = guards.stream().filter(g -> g.raidTarget() == war.defender).toList();
-        long defenders = guards.stream().filter(g -> g.raidTarget() == 0 && g.faction() == war.defender).count();
+        List<GuardEntity> home = guards.stream()
+                .filter(g -> g.raidTarget() == 0 && g.faction() == war.defender).toList();
+        long defenders = home.size();
 
         if (!war.waveRunning) {
             if (time >= war.nextWave) {
@@ -99,6 +102,9 @@ public final class WarService {
         }
         WarRules.Result result = WarRules.wave(raiders.size(), (int) defenders, time - war.waveStarted);
         if (result == WarRules.Result.RUNNING) {
+            // Wer keinen Gegner sieht, sucht sich den nächsten, sonst bleiben die Letzten einfach stehen.
+            hunt(raiders, home);
+            hunt(home, raiders);
             return;
         }
         war.waveRunning = false;
@@ -121,6 +127,17 @@ public final class WarService {
                     + loser.x + ", " + loser.z + " gewonnen.");
             war = null;
             peaceUntil = time + WarRules.PEACE_TICKS;
+        }
+    }
+
+    private static void hunt(List<GuardEntity> hunters, List<GuardEntity> prey) {
+        for (GuardEntity hunter : hunters) {
+            if (hunter.getTarget() != null && hunter.getTarget().isAlive()) {
+                continue;
+            }
+            prey.stream().filter(GuardEntity::isAlive)
+                    .min(Comparator.comparingDouble(hunter::distanceToSqr))
+                    .ifPresent(hunter::setTarget);
         }
     }
 

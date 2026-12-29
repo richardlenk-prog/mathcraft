@@ -1504,6 +1504,8 @@ public class ModelCheck {
         check(Temperature.felt(cold) < -10, "Winternacht im Schneeland ist bitterkalt");
         check(Temperature.felt(fire) > Temperature.COLD_BELOW, "Haus, Feuer und Leder halten warm");
         check(Temperature.felt(desert) > 42, "Wüste in Rüstung im Sommer ist sehr heiß");
+        var bath = new Temperature.Surroundings(2.0, Season.SUMMER, false, 70, false, false, false, true, 0, 0, 4);
+        check(Temperature.felt(bath) < Temperature.HOT_ABOVE, "Wasser kühlt auch in der Wüste");
         double p = Temperature.felt(plains);
         check(p > Temperature.COLD_BELOW && p < Temperature.HOT_ABOVE, "Die Ebene im Frühling ist angenehm");
         int body = 0;

@@ -72,7 +72,7 @@ public class WaermeTest implements FabricClientGameTest {
     }
 
     private void shot(String name) {
-        context.takeScreenshot(TestScreenshotOptions.of(name).withSize(1280, 720));
+        context.takeScreenshot(TestScreenshotOptions.of(name));
     }
 
     private void report(String where) {
