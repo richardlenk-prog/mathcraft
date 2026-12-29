@@ -152,6 +152,8 @@ def before_1_21_5(p):
     f = J + "entity/GuardEntity.java"
     p.sub(f, r'(input\.getInt\("\w+"\))\.orElse\(0\)', r"\1", regex=True)
     p.everywhere(r"isDarkOutside\(\)", "isNight()")
+    p.everywhere(r"MobEffects\.SLOWNESS\b", "MobEffects.MOVEMENT_SLOWDOWN")
+    p.everywhere(r"MobEffects\.MINING_FATIGUE\b", "MobEffects.DIG_SLOWDOWN")
 
 
 def before_1_21_2(p):
@@ -160,6 +162,7 @@ def before_1_21_2(p):
     (p.path / J / "client/GuardRenderer.java").write_text(OLD_RENDERER, encoding="utf-8")
     p.everywhere(r"import net\.minecraft\.world\.entity\.EntitySpawnReason;\n", "")
     p.everywhere(r"\.create\(level, EntitySpawnReason\.\w+\)", ".create(level)")
+    p.sub(J + "world/TemperatureService.java", "player.hurtServer(level, ", "player.hurt(")
     p.sub(J + "entity/ModEntities.java", ".build(key));", ".build(name));")
     f = J + "entity/GuardEntity.java"
     p.sub(f, "(target, level) -> isArcher()", "target -> isArcher()")

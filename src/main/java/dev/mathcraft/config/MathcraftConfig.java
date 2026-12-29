@@ -49,6 +49,7 @@ public final class MathcraftConfig {
     public boolean traderBetterOffers = true;
     public boolean hamletsEnabled = true;
     public double hamletChance = 0.6;
+    public boolean temperature = true;
     public boolean treeFelling = true;
     public boolean waterfalls = true;
     public boolean riverCurrent = true;
@@ -104,6 +105,7 @@ public final class MathcraftConfig {
         c.traderBetterOffers = bool(p, "trader_better_offers", c.traderBetterOffers);
         c.hamletsEnabled = bool(p, "hamlets_enabled", c.hamletsEnabled);
         c.hamletChance = clamp(dbl(p, "hamlet_chance", c.hamletChance), 0.0, 1.0);
+        c.temperature = bool(p, "temperature", c.temperature);
         c.treeFelling = bool(p, "tree_felling", c.treeFelling);
         c.waterfalls = bool(p, "waterfalls", c.waterfalls);
         c.riverCurrent = bool(p, "river_current", c.riverCurrent);
@@ -199,6 +201,9 @@ public final class MathcraftConfig {
                 "hamlets_enabled=" + c.hamletsEnabled,
                 "# Anteil der Regionen (192 x 192 Blöcke), die einen Weiler bekommen, wenn sich ein Platz findet (0 bis 1)",
                 "hamlet_chance=" + c.hamletChance,
+                "",
+                "# Kälte und Hitze für Spieler im Überlebensmodus (Feuer, Häuser, Wasser und Leder helfen)",
+                "temperature=" + c.temperature,
                 "",
                 "# Physik: Bäume kippen um (Schleichen baut nur einen Block ab), Wasserfälle sprudeln, Flüsse strömen",
                 "tree_felling=" + c.treeFelling,

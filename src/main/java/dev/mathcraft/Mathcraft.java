@@ -8,6 +8,7 @@ import dev.mathcraft.model.DuneModel;
 import dev.mathcraft.model.Season;
 import dev.mathcraft.model.Wind;
 import dev.mathcraft.physics.TreeFelling;
+import dev.mathcraft.world.TemperatureService;
 import dev.mathcraft.physics.WaterEffects;
 import dev.mathcraft.village.HamletService;
 import dev.mathcraft.village.RuinService;
@@ -73,6 +74,7 @@ public class Mathcraft implements ModInitializer {
             TreeFelling.reset();
             WaterEffects.reset();
             WarService.reset();
+            TemperatureService.reset();
         });
         TraderBoost.register();
 
@@ -127,6 +129,7 @@ public class Mathcraft implements ModInitializer {
         RuinService.tick(level, players, time, config);
         TreeFelling.tick(level);
         WaterEffects.tick(level, players, time, config);
+        TemperatureService.tick(level, players, time, pos.season(), config);
 
         Disasters.tick(level, players, time, config, pos, w, RNG);
     }

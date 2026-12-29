@@ -15,7 +15,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     permissions:
-      contents: write
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [BilderTest, NeuTest, WeltTest, PhysikTest, WaermeTest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -34,6 +38,7 @@ jobs:
         run: |
           mkdir -p src/gametest && cp -r ci/gametest/. src/gametest/
           cat ci/test.gradle >> build.gradle
+          sed -i "s/dev\.mathcraft\.test\.[A-Za-z]*Test/dev.mathcraft.test.${{ matrix.test }}/" src/gametest/resources/fabric.mod.json
           mkdir -p "$RUNNER_TEMP/bilder"
           # Bei "429 Too Many Requests" (Download-Server bremst) warten und erneut versuchen
           for versuch in 1 2 3 4; do
@@ -44,13 +49,31 @@ jobs:
             grep -q "code 429" "$RUNNER_TEMP/bilder/test.log" || break
             sleep $((versuch * 90))
           done
-      - name: Bilder und Protokoll in den Zweig "bilder" schreiben
+      - name: Bilder einsammeln
         if: ${{ !cancelled() }}
+        run: find . -path '*screenshots*' -name '*.png' -exec cp {} "$RUNNER_TEMP/bilder/" \;
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: test-${{ matrix.test }}
+          path: ${{ runner.temp }}/bilder/
+
+  sammeln:
+    needs: bilder
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/alle
+          pattern: test-*
+      - name: Bilder und Protokolle in den Zweig "bilder" schreiben
         env:
           QUELLE: ${{ github.sha }}
         run: |
-          find . -path '*screenshots*' -name '*.png' -exec cp {} "$RUNNER_TEMP/bilder/" \;
-          cd "$RUNNER_TEMP/bilder"
+          cd "$RUNNER_TEMP/alle"
           echo "$QUELLE" > stand.txt
           git init -q -b bilder
           git config user.name "github-actions[bot]"

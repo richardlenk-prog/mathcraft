@@ -1,3 +1,4 @@
+import dev.mathcraft.model.Temperature;
 import dev.mathcraft.model.Climate;
 import dev.mathcraft.model.DuneModel;
 import dev.mathcraft.model.Earthquake;
@@ -40,6 +41,7 @@ public class ModelCheck {
     }
 
     public static void main(String[] args) {
+        temperature();
         seasons();
         wind();
         dunes();
@@ -1493,4 +1495,26 @@ public class ModelCheck {
         check(back.get(1, -2).built() && !back.get(0, 0).built() && back.nearest(0, 0).x() == 250,
                 "Weiler speichern und laden");
     }
+
+    private static void temperature() {
+        var cold = new Temperature.Surroundings(0.0, Season.WINTER, true, 70, false, false, false, false, 0, 0, 0);
+        var fire = new Temperature.Surroundings(0.0, Season.WINTER, true, 70, false, true, false, false, 25, 4, 0);
+        var desert = new Temperature.Surroundings(2.0, Season.SUMMER, false, 70, false, false, false, false, 0, 0, 4);
+        var plains = new Temperature.Surroundings(0.8, Season.SPRING, false, 70, false, false, false, false, 0, 0, 0);
+        check(Temperature.felt(cold) < -10, "Winternacht im Schneeland ist bitterkalt");
+        check(Temperature.felt(fire) > Temperature.COLD_BELOW, "Haus, Feuer und Leder halten warm");
+        check(Temperature.felt(desert) > 42, "Wüste in Rüstung im Sommer ist sehr heiß");
+        double p = Temperature.felt(plains);
+        check(p > Temperature.COLD_BELOW && p < Temperature.HOT_ABOVE, "Die Ebene im Frühling ist angenehm");
+        int body = 0;
+        for (int i = 0; i < 10; i++) {
+            body = Temperature.step(body, -20);
+        }
+        check(body == -40, "Nach zehn Sekunden bitterer Kälte beginnt man zu frieren");
+        for (int i = 0; i < 5; i++) {
+            body = Temperature.step(body, 18);
+        }
+        check(body == 0, "Im Warmen erholt man sich in wenigen Sekunden");
+    }
 }
+

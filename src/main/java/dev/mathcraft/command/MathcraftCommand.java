@@ -14,6 +14,7 @@ import dev.mathcraft.model.VillageRegistry;
 import dev.mathcraft.model.Wind;
 import dev.mathcraft.model.RuinPlan;
 import dev.mathcraft.village.HamletService;
+import dev.mathcraft.world.TemperatureService;
 import dev.mathcraft.village.RuinService;
 import dev.mathcraft.village.WarService;
 import dev.mathcraft.village.VillageService;
@@ -24,6 +25,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 
 import java.util.Locale;
 import java.util.SplittableRandom;
@@ -60,6 +62,7 @@ public final class MathcraftCommand {
         dispatcher.register(Commands.literal("mathcraft")
                 .executes(ctx -> help(ctx.getSource()))
                 .then(Commands.literal("season").executes(ctx -> season(ctx.getSource())))
+                .then(Commands.literal("temp").executes(ctx -> temperature(ctx.getSource())))
                 .then(Commands.literal("wind").executes(ctx -> wind(ctx.getSource())))
                 .then(Commands.literal("quake")
                         .then(Commands.literal("light").executes(ctx -> quake(ctx.getSource(), 4.5)))
@@ -94,7 +97,7 @@ public final class MathcraftCommand {
     }
 
     private static int help(CommandSourceStack src) {
-        say(src, "Mathcraft: /mathcraft season | wind | climate | climate fast | village");
+        say(src, "Mathcraft: /mathcraft season | wind | climate | climate fast | village | temp");
         say(src, "Dörfer: /mathcraft village grow | day | wall, Weiler: /mathcraft hamlet | hamlet build");
         say(src, "Ruinen: /mathcraft ruin | ruin tower|fort|castle, Krieg: /mathcraft war start|stop");
         say(src, "Katastrophen: /mathcraft quake light|strong|huge | avalanche | wave | fire | meteor");
@@ -110,6 +113,21 @@ public final class MathcraftCommand {
         Season.Position p = Season.at(time, Mathcraft.config.seasonDays);
         say(src, p.season().germanName() + ", Tag " + p.dayInSeason() + " von " + p.daysPerSeason()
                 + " (Jahr " + p.year() + ")");
+        return 1;
+    }
+
+    private static int temperature(CommandSourceStack src) {
+        ServerPlayer player = src.getPlayer();
+        if (player == null) {
+            say(src, "Diesen Befehl muss ein Spieler eingeben.");
+            return 0;
+        }
+        ServerLevel level = src.getServer().overworld();
+        Season.Position p = Season.at(level.getGameTime(), Mathcraft.config.seasonDays);
+        double felt = TemperatureService.felt(level, player,
+                Mathcraft.config.seasonsEnabled ? p.season() : null);
+        say(src, "Gefühlte Temperatur: " + Math.round(felt) + " °C. Körper: " + TemperatureService.body(player)
+                + " (unter -40 frierst du, über 40 schwitzt du).");
         return 1;
     }
 

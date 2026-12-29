@@ -49,6 +49,7 @@ public class WeltTest implements FabricClientGameTest {
             command("time set 6000");
             command("weather clear");
             ruins();
+            hamlets();
         }
     }
 

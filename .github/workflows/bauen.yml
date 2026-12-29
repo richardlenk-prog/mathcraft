@@ -12,7 +12,7 @@ concurrency:
 jobs:
   bauen:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
     strategy:
@@ -54,6 +54,8 @@ jobs:
           if mehrmals; then
             echo ok > "$RUNNER_TEMP/ergebnis/$VERSION.status"
             find build/libs -name '*.jar' ! -name '*-sources.jar' -exec cp {} "$RUNNER_TEMP/ergebnis/" \;
+            sh "$GITHUB_WORKSPACE/ci/servertest.sh" "$RUNNER_TEMP/ergebnis" "$VERSION"
+            cat "$RUNNER_TEMP/ergebnis/$VERSION.server.txt"
           else
             echo fehler > "$RUNNER_TEMP/ergebnis/$VERSION.status"
             grep -E "error:|warning: \[removal\]|symbol:|location:|What went wrong" -A2 "$RUNNER_TEMP/ergebnis/$VERSION.log" | head -300 || true
@@ -84,7 +86,7 @@ jobs:
           mkdir zweig && cp -r alle/. zweig/
           cd zweig
           echo "$QUELLE" > stand.txt
-          for f in *.status; do echo "${f%.status} $(cat "$f")"; done | sort -V | tee uebersicht.txt
+          for f in *.status; do v="${f%.status}"; echo "$v bauen=$(cat "$f") server=$(head -1 "$v.server.txt" 2>/dev/null)"; done | sort -V | tee uebersicht.txt
           git init -q -b ergebnisse
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
